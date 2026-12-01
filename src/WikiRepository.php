@@ -67,7 +67,7 @@ class WikiRepository {
 		$this->api = MediawikiApi::newFromApiEndpoint( $this->apiUrl );
 		$this->login();
 		$this->wikiConfig = Yaml::parseFile( __DIR__ . '/../config/wikis.yaml' )[$wiki];
-		$this->pageviewsRepo = new PageviewsRepository( $this->wiki );
+		$this->pageviewsRepo = new PageviewsRepository( $this->wiki, $this->dryRun );
 
 		// Setup Intuition.
 		$this->i18n = new Intuition( 'popular-pages' );

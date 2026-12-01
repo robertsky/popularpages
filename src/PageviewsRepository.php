@@ -36,7 +36,7 @@ class PageviewsRepository {
 	/**
 	 * @param string $domain
 	 */
-	public function __construct( string $domain ) {
+	public function __construct( string $domain, private bool $reportErrors = false ) {
 		$this->domain = $domain;
 		$stack = HandlerStack::create();
 		$stack->push( GuzzleRetryMiddleware::factory() );
@@ -97,31 +97,35 @@ class PageviewsRepository {
 
 		// Queue promises.
 		$promises = [];
-		foreach ( $titles as $title ) {
-			$promises[] = $this->get( $title, $start, $end );
+		foreach ( $titles as $index => $title ) {
+			$promises[$index] = $this->get( $title, $start, $end );
 		}
 
-		// Make all requests at self::REQUEST_DELAY (ms) intervals.
+		// Wait for the batch and keep failures available for dry-run diagnostics.
 		$responses = Utils::settle( $promises )->wait();
 
-		foreach ( $responses as $response ) {
+		foreach ( $responses as $index => $response ) {
+			$title = $titles[$index];
 			if ( $response['state'] !== 'fulfilled' ) {
-				/** @var GuzzleHttp\Exception\ClientException $reason */
 				$reason = $response['reason'];
-
-				if ( $reason->getCode() === 404 ) {
-					// No data available; okay to omit this page from the report.
-					continue;
-				}
-
-				// Do nothing, API didn't have data most likely.
-				// Note that 429s are captured by the retry handler.
+				$this->reportError(
+					$title, $start, $end,
+					$reason instanceof Throwable ? $reason->getMessage() : 'The request was rejected.'
+				);
 				continue;
 			}
 
 			/** @var Response $value */
 			$value = $response['value'];
 			$result = json_decode( $value->getBody()->getContents(), true );
+			if ( json_last_error() !== JSON_ERROR_NONE ) {
+				$this->reportError( $title, $start, $end, 'Invalid JSON: ' . json_last_error_msg() );
+				continue;
+			}
+			if ( empty( $result['items'] ) || !is_array( $result['items'] ) ) {
+				$this->reportError( $title, $start, $end, 'The response contained no pageview items.' );
+				continue;
+			}
 			[ $page, $count ] = $this->processResponse( $result );
 
 			foreach ( $targetTitles as $targetPage ) {
@@ -136,28 +140,34 @@ class PageviewsRepository {
 	}
 
 	/**
-	 * Given a Mediawiki article and a date range, returns a daily timeseries of its pageviews.
-	 * @param string $article Page title with underscores. Will be URL-encoded.
+	 * Given a MediaWiki article and a date range, requests its monthly pageviews.
+	 * @param string $article Page title to URL-encode.
 	 * @param string $start
 	 * @param string $end
 	 * @return PromiseInterface
 	 */
 	public function get( string $article, string $start, string $end ): PromiseInterface {
+		return $this->client->getAsync( $this->getUrl( $article, $start, $end ) );
+	}
+
+	private function getUrl( string $article, string $start, string $end ): string {
 		$article = rawurlencode( $article );
-		$url = "$this->endpointUrl/$this->domain/all-access/user/$article/monthly/$start/$end";
-		return $this->client->getAsync( $url );
+		return "$this->endpointUrl/$this->domain/all-access/user/$article/monthly/$start/$end";
+	}
+
+	private function reportError( string $article, string $start, string $end, string $message ): void {
+		if ( $this->reportErrors ) {
+			$url = $this->getUrl( $article, $start, $end );
+			fwrite( STDERR, "Pageviews API error for \"$article\" (GET $url): $message" . PHP_EOL );
+		}
 	}
 
 	/**
-	 * Parse the given Pageviews API response, returning the sum, and average if requested.
+	 * Parse the given Pageviews API response and sum the pageviews.
 	 * @param array[][] $response
-	 * @return array|null [Article name, number of pageviews] or null if there were no pageviews.
+	 * @return array [Article name, number of pageviews].
 	 */
-	private function processResponse( array $response ): ?array {
-		if ( empty( $response['items'] ) ) {
-			return null;
-		}
-
+	private function processResponse( array $response ): array {
 		$article = null;
 		$pageviews = 0;
 		foreach ( array_reverse( $response['items'] ) as $item ) {
