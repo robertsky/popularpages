@@ -1,7 +1,10 @@
-# Obtain credentials at [[Special:BotPasswords]] on the appropriate wiki.
+; Obtain credentials at Special:BotPasswords on the appropriate wiki.
 botuser='ExampleBot@MyTask'
 botpass='****'
+
+; Use the credentials from Toolforge's replica.my.cnf for Wiki Replicas.
 dbuser='ExampleDBUser'
 dbpass='****'
+; These values match the local SSH tunnel example in README.md.
 dbhost='127.0.0.1'
 dbport='4711'

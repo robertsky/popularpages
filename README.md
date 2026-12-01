@@ -11,6 +11,20 @@ See [the tool's homepage](https://wikitech.wikimedia.org/wiki/Tool:Popular_Pages
 * Run `composer install` from the command line.
 * Either run the bot manually or set up a cron job to run it once a month.
 
+##### Connecting to a Wiki Replica during local development
+
+With Toolforge SSH access, open a tunnel from your computer to the replica for the wiki you want to develop against. For English Wikipedia, run this in a separate terminal and keep it open while using the bot.
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:4711:enwiki.analytics.db.svc.wikimedia.cloud:3306 your-toolforge-username@login.toolforge.org
+```
+
+In `config.ini`, set `dbhost` to `127.0.0.1` and `dbport` to `4711`, matching the local port in the tunnel command. Set `dbuser` and `dbpass` from the Toolforge `replica.my.cnf` credentials file. The bot selects the replica schema from `config/wikis.yaml`, so `en.wikipedia` uses `enwiki_p`.
+
+To work against another wiki, forward to its replica host and pass that wiki to the bot. If you keep multiple tunnels open, use a different local port for each and set `dbport` to the port for the wiki you are running. See the [Wiki Replicas SSH tunnel guide](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas#Connecting_to_the_database_replicas_from_your_own_computer) for Toolforge access and credential details.
+
+The tunnel carries the database connection. A report run with `--dry` still logs in to Wikipedia and reads live data while skipping wiki edits.
+
 ##### How does the bot work?
 * Fetches config from [on wiki config page](https://en.wikipedia.org/wiki/User:Community_Tech_bot/Popular_pages_config.json) (example for English Wikipedia).
 * Runs on all projects listed in the config, compiling pageviews statistics for the previous month.
