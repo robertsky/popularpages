@@ -20,6 +20,7 @@ use Psr\Http\Message\ResponseInterface;
 class PageviewsRepository {
 	private const REQUEST_TIMEOUT = 3;
 	private const CONNECT_TIMEOUT = 3;
+	private const DEFAULT_USER_AGENT = 'PopularPagesBot (https://wikitech.wikimedia.org/wiki/Tool:Popular_Pages)';
 
 	/** @var int This defines the delay between *groups* of requests. */
 	private const REQUEST_DELAY = 500;
@@ -36,7 +37,11 @@ class PageviewsRepository {
 	/**
 	 * @param string $domain
 	 */
-	public function __construct( string $domain, private bool $reportErrors = false ) {
+	public function __construct(
+		string $domain,
+		private bool $reportErrors = false,
+		?string $userAgent = null
+	) {
 		$this->domain = $domain;
 		$stack = HandlerStack::create();
 		$stack->push( GuzzleRetryMiddleware::factory() );
@@ -67,6 +72,7 @@ class PageviewsRepository {
 		};
 
 		$this->client = new Client( [
+			'headers' => [ 'User-Agent' => $userAgent ?? self::DEFAULT_USER_AGENT ],
 			'timeout' => self::REQUEST_TIMEOUT,
 			'connect_timeout' => self::CONNECT_TIMEOUT,
 			'delay' => self::REQUEST_DELAY,

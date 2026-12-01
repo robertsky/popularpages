@@ -8,3 +8,6 @@ dbpass='****'
 ; These values match the local SSH tunnel example in README.md.
 dbhost='127.0.0.1'
 dbport='4711'
+
+; Optional for independent deployments. Use the bot name and a public operator contact.
+; pageviews_user_agent='ExamplePopularPagesBot (wikipedia:en; User:ExampleOperator)'
