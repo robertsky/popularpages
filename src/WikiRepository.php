@@ -63,7 +63,8 @@ class WikiRepository {
 			$this->wiki,
 			$this->dryRun,
 			$this->creds['pageviews_user_agent'] ?? null,
-			$this->creds['pageviews_access_token'] ?? null
+			$this->creds['pageviews_access_token'] ?? null,
+			filter_var( $this->creds['pageviews_toolforge'] ?? false, FILTER_VALIDATE_BOOLEAN )
 		);
 
 		// Setup Intuition.

@@ -23,8 +23,9 @@ class PageviewsRequestLimiter {
 
 	/**
 	 * @param callable $pump Advances the transport and its promise callbacks
+	 * @param bool $toolforge Whether the bot sends requests from Toolforge
 	 */
-	public function __construct( callable $pump ) {
+	public function __construct( callable $pump, private bool $toolforge = false ) {
 		$this->queued = new SplQueue();
 		$this->pump = Closure::fromCallable( $pump );
 	}
@@ -77,7 +78,7 @@ class PageviewsRequestLimiter {
 
 	private function waitUntilSettled( PromiseInterface $promise ): void {
 		while ( $promise->getState() === PromiseInterface::PENDING ) {
-			$interval = $this->authenticated
+			$interval = ( $this->toolforge || $this->authenticated )
 				? self::FAST_INTERVAL_NS
 				: self::ANONYMOUS_INTERVAL_NS;
 			if ( !$this->queued->isEmpty() && $this->inFlight < self::MAX_IN_FLIGHT &&

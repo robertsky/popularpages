@@ -39,12 +39,14 @@ class PageviewsRepository {
 	 * @param bool $reportErrors Whether to print API failures to stderr
 	 * @param string|null $userAgent Custom User-Agent with operator contact information
 	 * @param string|null $accessToken Wikimedia OAuth 2.0 access token for Pageviews requests
+	 * @param bool $toolforge Whether the bot sends requests from Toolforge
 	 */
 	public function __construct(
 		string $domain,
 		private bool $reportErrors = false,
 		?string $userAgent = null,
-		#[SensitiveParameter] ?string $accessToken = null
+		#[SensitiveParameter] ?string $accessToken = null,
+		bool $toolforge = false
 	) {
 		$this->domain = $domain;
 		$this->accessToken = trim( $accessToken ?? '' );
@@ -55,7 +57,7 @@ class PageviewsRepository {
 		$stack->push( GuzzleRetryMiddleware::factory() );
 		$pump = $transport ? [ $transport, 'tick' ] : [ Utils::queue(), 'run' ];
 		// The inner limiter sees each HTTP attempt made by the retry middleware.
-		$stack->push( new PageviewsRequestLimiter( $pump ) );
+		$stack->push( new PageviewsRequestLimiter( $pump, $toolforge ) );
 
 		/**
 		 * Listen for retry events and log them.

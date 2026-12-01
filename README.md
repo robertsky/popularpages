@@ -30,7 +30,8 @@ The tunnel carries the database connection. A report run with `--dry` still logs
 
 Local and production runs allow up to three Pageviews requests in flight. The default is at most four attempts in any one-second window, including retries.
 
-Set `pageviews_access_token` in `config.ini` to a Wikimedia OAuth 2.0 access token to allow up to ten attempts per second after the API accepts a bearer-authenticated request. An HTTP 401 keeps the client at the slower pace for the rest of the run. The bot password only authenticates the separate MediaWiki Action API client.
+- On Toolforge, set `pageviews_toolforge=true` in the deployment's private `config.ini` to allow up to ten attempts per second with the bot's Wikimedia-compliant User-Agent. Local runs that use a Toolforge tunnel for database access still send Pageviews requests from the local machine.
+- On other hosts, set `pageviews_access_token` in `config.ini` to a Wikimedia OAuth 2.0 access token to allow up to ten attempts per second after the API accepts a bearer-authenticated request. An HTTP 401 keeps the client at the slower pace for the rest of the run. The bot password only authenticates the separate MediaWiki Action API client.
 
 Pacing applies per bot process. Schedule one report process at a time when runs share an identity. Wikimedia also applies [API rate limits](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) based on the authenticated account.
 

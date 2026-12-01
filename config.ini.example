@@ -15,3 +15,6 @@ dbport='4711'
 ; Optional Wikimedia OAuth 2.0 access token for authenticated Pageviews requests.
 ; Set this in the private config.ini for development or production.
 ; pageviews_access_token=''
+
+; Enable only when the bot itself runs on Toolforge and sends Pageviews requests from there.
+; pageviews_toolforge=true

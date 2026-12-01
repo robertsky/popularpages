@@ -105,4 +105,24 @@ class PageviewsRequestLimiterTest extends TestCase {
 		$this->assertGreaterThanOrEqual( 260_000_000, $starts[13] - $starts[12] );
 		$this->assertGreaterThanOrEqual( 260_000_000, $starts[14] - $starts[13] );
 	}
+
+	public function testToolforgePacingWithoutAuthentication(): void {
+		$repository = new PageviewsRepository( 'en.wikipedia', toolforge: true );
+		$client = ( new ReflectionProperty( PageviewsRepository::class, 'client' ) )->getValue( $repository );
+		$starts = [];
+		$authorization = [];
+		$handler = static function ( RequestInterface $request ) use ( &$starts, &$authorization ) {
+			$starts[] = hrtime( true );
+			$authorization[] = $request->getHeaderLine( 'Authorization' );
+			return Create::promiseFor( new Response( 200 ) );
+		};
+		$client->getConfig( 'handler' )->setHandler( $handler );
+		for ( $index = 0; $index < 11; $index++ ) {
+			$repository->get( 'Fixture', '2026110100', '2026113000' )->wait();
+		}
+
+		$this->assertSame( array_fill( 0, 11, '' ), $authorization );
+		$this->assertGreaterThan( 1_000_000_000, $starts[10] - $starts[0] );
+		$this->assertLessThan( 2_600_000_000, $starts[10] - $starts[0] );
+	}
 }
