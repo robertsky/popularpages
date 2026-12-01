@@ -8,7 +8,7 @@
  * Example usage:
  *   php generateReport.php en.wikipedia "Alternative education"
  *
- * Pass in --dry as a third argument to print the output to stdout instead of editing the wiki.
+ * Pass in --dry as a third argument to print only the report wikitext without editing the wiki.
  */
 
 include_once __DIR__ . '/../vendor/autoload.php';
@@ -47,5 +47,5 @@ if ( $projectConfig === null ) {
 } else {
 	// Instantiate a new ReportUpdater with the specified project
 	$updater = new ReportUpdater( $argv[1], $dryRun );
-	$updater->updateReports( $projectConfig );
+	$updater->updateReports( $projectConfig, !$dryRun );
 }

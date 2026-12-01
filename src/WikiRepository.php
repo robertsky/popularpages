@@ -228,7 +228,6 @@ class WikiRepository {
 		while ( $row = $result->fetch_assoc() ) {
 			$index++;
 			$target = str_replace( '_', ' ', $row['page_title'] );
-			$redir = str_replace( '_', ' ', $row['redir_title'] );
 
 			// Initialize with 0 views
 			if ( !isset( $out[$target] ) ) {
@@ -242,11 +241,10 @@ class WikiRepository {
 
 			// Queue up pages to be batched-processed.
 			if ( !isset( $batch[$target] ) ) {
-				// Make sure $target is in the list, too.
-				$batch[$target] = [ $target, $redir ];
-			} else {
-				// Append to existing batch.
-				$batch[$target][] = $redir;
+				$batch[$target] = [ $target ];
+			}
+			if ( $row['redir_title'] !== null ) {
+				$batch[$target][] = str_replace( '_', ' ', $row['redir_title'] );
 			}
 
 			// The $batchCount represents how many pages will be queried for in one go.
@@ -331,6 +329,11 @@ class WikiRepository {
 		?string $summary = null,
 		bool $section = false
 	): PromiseInterface|array|null {
+		if ( $this->dryRun ) {
+			echo $text;
+			return null;
+		}
+
 		if ( !$this->api->isLoggedin() ) {
 			$this->login();
 		}
@@ -350,11 +353,7 @@ class WikiRepository {
 
 		$result = null;
 		try {
-			if ( $this->dryRun ) {
-				print_r( $params );
-			} else {
-				$result = $this->apiQuery( $params, 'edit', 'post' );
-			}
+			$result = $this->apiQuery( $params, 'edit', 'post' );
 		} catch ( Exception $e ) {
 			// Silently fail, otherwise this could break this halts execution
 			// and the bot fails to update all subsequent reports.

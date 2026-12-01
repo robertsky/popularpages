@@ -23,7 +23,7 @@ In `config.ini`, set `dbhost` to `127.0.0.1` and `dbport` to `4711`, matching th
 
 To work against another wiki, forward to its replica host and pass that wiki to the bot. If you keep multiple tunnels open, use a different local port for each and set `dbport` to the port for the wiki you are running. See the [Wiki Replicas SSH tunnel guide](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas#Connecting_to_the_database_replicas_from_your_own_computer) for Toolforge access and credential details.
 
-The tunnel carries the database connection. A report run with `--dry` still logs in to Wikipedia and reads live data while skipping wiki edits.
+The tunnel carries the database connection. A report run with `--dry` still logs in to Wikipedia and reads live data while skipping wiki edits. With `bin/generateReport.php`, it prints the requested report wikitext and skips the index.
 
 ##### How does the bot work?
 * Fetches config from [on wiki config page](https://en.wikipedia.org/wiki/User:Community_Tech_bot/Popular_pages_config.json) (example for English Wikipedia).

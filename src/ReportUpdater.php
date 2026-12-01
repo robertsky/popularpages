@@ -93,8 +93,9 @@ class ReportUpdater {
 	 * Update popular pages reports. Primary execution point.
 	 *
 	 * @param array $config The JSON config from the wiki page
+	 * @param bool $updateIndex Whether to update the index after generating reports
 	 */
-	public function updateReports( array $config ): void {
+	public function updateReports( array $config, bool $updateIndex = true ): void {
 		// Make sure config isn't empty
 		if ( !$config ) {
 			wfLogToFile( 'Error: Invalid config. Aborting!', $this->wiki );
@@ -112,8 +113,9 @@ class ReportUpdater {
 			wfLogToFile( 'Finished processing: ' . $projectConfig['Name'], $this->wiki );
 		}
 
-		// Update index page.
-		$this->updateIndex();
+		if ( $updateIndex ) {
+			$this->updateIndex();
+		}
 	}
 
 	/**
