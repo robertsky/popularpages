@@ -2,6 +2,7 @@
 declare( strict_types=1 );
 
 use GuzzleHttp\Client;
+use GuzzleHttp\Handler\CurlMultiHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\Utils;
@@ -10,20 +11,17 @@ use GuzzleRetry\GuzzleRetryMiddleware;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
+require_once __DIR__ . '/PageviewsRequestLimiter.php';
+
 /**
  * A PageviewsRepository handles interaction with the Wikimedia Pageviews API.
  * Much of this code was borrowed from wikimedia/eventmetrics, licensed under GPL-3.0-or-later.
- * Requests that get a 429 and 503 response are automatically retried by
- * caseyamcl/guzzle_retry_middleware, waiting a exponentially longer amount of time based on
- * the number of retries.
+ * The retry middleware handles 429 and 503 responses using Retry-After or an increasing delay.
  */
 class PageviewsRepository {
 	private const REQUEST_TIMEOUT = 3;
 	private const CONNECT_TIMEOUT = 3;
 	private const DEFAULT_USER_AGENT = 'PopularPagesBot (https://wikitech.wikimedia.org/wiki/Tool:Popular_Pages)';
-
-	/** @var int This defines the delay between *groups* of requests. */
-	private const REQUEST_DELAY = 500;
 
 	/** @var string Base URL for the REST endpoint. */
 	protected string $endpointUrl = 'https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article';
@@ -34,17 +32,30 @@ class PageviewsRepository {
 	/** @var Client The GuzzleHttp client. */
 	private Client $client;
 
+	private string $accessToken;
+
 	/**
 	 * @param string $domain
+	 * @param bool $reportErrors Whether to print API failures to stderr
+	 * @param string|null $userAgent Custom User-Agent with operator contact information
+	 * @param string|null $accessToken Wikimedia OAuth 2.0 access token for Pageviews requests
 	 */
 	public function __construct(
 		string $domain,
 		private bool $reportErrors = false,
-		?string $userAgent = null
+		?string $userAgent = null,
+		#[SensitiveParameter] ?string $accessToken = null
 	) {
 		$this->domain = $domain;
-		$stack = HandlerStack::create();
+		$this->accessToken = trim( $accessToken ?? '' );
+		$transport = function_exists( 'curl_multi_exec' )
+			? new CurlMultiHandler( [ 'select_timeout' => 0.01 ] )
+			: null;
+		$stack = HandlerStack::create( $transport );
 		$stack->push( GuzzleRetryMiddleware::factory() );
+		$pump = $transport ? [ $transport, 'tick' ] : [ Utils::queue(), 'run' ];
+		// The inner limiter sees each HTTP attempt made by the retry middleware.
+		$stack->push( new PageviewsRequestLimiter( $pump ) );
 
 		/**
 		 * Listen for retry events and log them.
@@ -75,7 +86,6 @@ class PageviewsRepository {
 			'headers' => [ 'User-Agent' => $userAgent ?? self::DEFAULT_USER_AGENT ],
 			'timeout' => self::REQUEST_TIMEOUT,
 			'connect_timeout' => self::CONNECT_TIMEOUT,
-			'delay' => self::REQUEST_DELAY,
 			'handler' => $stack,
 			'retry_on_timeout' => true,
 			'on_retry_callback' => $retryNotifier,
@@ -153,7 +163,15 @@ class PageviewsRepository {
 	 * @return PromiseInterface
 	 */
 	public function get( string $article, string $start, string $end ): PromiseInterface {
-		return $this->client->getAsync( $this->getUrl( $article, $start, $end ) );
+		$url = $this->getUrl( $article, $start, $end );
+		$options = [];
+		if ( $this->accessToken !== '' && str_starts_with( $url, 'https://wikimedia.org/' ) ) {
+			$options = [
+				'headers' => [ 'Authorization' => 'Bearer ' . $this->accessToken ],
+				'allow_redirects' => false,
+			];
+		}
+		return $this->client->getAsync( $url, $options );
 	}
 
 	private function getUrl( string $article, string $start, string $end ): string {

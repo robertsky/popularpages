@@ -26,6 +26,14 @@ To work against another wiki, forward to its replica host and pass that wiki to 
 
 The tunnel carries the database connection. A report run with `--dry` still logs in to Wikipedia and reads live data while skipping wiki edits. With `bin/generateReport.php`, it prints the requested report wikitext and skips the index.
 
+##### Pageviews authentication and pacing
+
+Local and production runs allow up to three Pageviews requests in flight. The default is at most four attempts in any one-second window, including retries.
+
+Set `pageviews_access_token` in `config.ini` to a Wikimedia OAuth 2.0 access token to allow up to ten attempts per second after the API accepts a bearer-authenticated request. An HTTP 401 keeps the client at the slower pace for the rest of the run. The bot password only authenticates the separate MediaWiki Action API client.
+
+Pacing applies per bot process. Schedule one report process at a time when runs share an identity. Wikimedia also applies [API rate limits](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) based on the authenticated account.
+
 ##### How does the bot work?
 * Fetches config from [on wiki config page](https://en.wikipedia.org/wiki/User:Community_Tech_bot/Popular_pages_config.json) (example for English Wikipedia).
 * Runs on all projects listed in the config, compiling pageviews statistics for the previous month.

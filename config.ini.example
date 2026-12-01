@@ -11,3 +11,7 @@ dbport='4711'
 
 ; Optional for independent deployments. Use the bot name and a public operator contact.
 ; pageviews_user_agent='ExamplePopularPagesBot (wikipedia:en; User:ExampleOperator)'
+
+; Optional Wikimedia OAuth 2.0 access token for authenticated Pageviews requests.
+; Set this in the private config.ini for development or production.
+; pageviews_access_token=''

@@ -62,7 +62,8 @@ class WikiRepository {
 		$this->pageviewsRepo = new PageviewsRepository(
 			$this->wiki,
 			$this->dryRun,
-			$this->creds['pageviews_user_agent'] ?? null
+			$this->creds['pageviews_user_agent'] ?? null,
+			$this->creds['pageviews_access_token'] ?? null
 		);
 
 		// Setup Intuition.
@@ -244,12 +245,8 @@ class WikiRepository {
 				$batch[$target][] = str_replace( '_', ' ', $row['redir_title'] );
 			}
 
-			// The $batchCount represents how many pages will be queried for in one go.
-			// The 60 is arbitrary. The >60 check means we might end up with 60-200 pages when we
-			// call PageviewsRepository::getPageviews(). This means we can exceed the 100 req/sec
-			// limit imposed by the API, but the retry handler will automatically slow down the
-			// script to ensure every page is processed. The 60 is just a guess at ensuring we
-			// have as close to 100 pages per run as possible.
+			// Batch by replica rows. A row can queue both an article and a redirect.
+			// PageviewsRepository controls how quickly the requests for each batch start.
 			if ( ++$batchCount > 60 ) {
 				wfLogToFile( "Processing page $index of $numResults", $this->wiki );
 
