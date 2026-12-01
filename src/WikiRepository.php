@@ -2,10 +2,6 @@
 
 use GuzzleHttp\Promise\PromiseInterface;
 use Krinkle\Intuition\Intuition;
-use Mediawiki\Api\ApiUser;
-use Mediawiki\Api\FluentRequest;
-use Mediawiki\Api\MediawikiApi;
-use Mediawiki\Api\MediawikiSession;
 use Symfony\Component\Yaml\Yaml;
 
 /**
@@ -14,8 +10,8 @@ use Symfony\Component\Yaml\Yaml;
  */
 class WikiRepository {
 
-	/** @var MediawikiApi The MediawikiApi interface. */
-	protected MediawikiApi $api;
+	/** @var MediaWikiClient The MediaWiki Action API client. */
+	protected MediaWikiClient $api;
 
 	/** @var string URL to the wiki's API endpoint. */
 	protected string $apiUrl;
@@ -25,9 +21,6 @@ class WikiRepository {
 
 	/** @var string The relevant wiki, in the form lang.project */
 	protected string $wiki;
-
-	/** @var ApiUser The ApiUser instance. */
-	protected ApiUser $user;
 
 	/** @var string The bot's username (not BotPassword username). */
 	protected string $username;
@@ -64,7 +57,6 @@ class WikiRepository {
 		$this->wiki = $wiki;
 		$this->dryRun = $dryRun;
 		$this->apiUrl = "https://$wiki.org/w/api.php";
-		$this->api = MediawikiApi::newFromApiEndpoint( $this->apiUrl );
 		$this->login();
 		$this->wikiConfig = Yaml::parseFile( __DIR__ . '/../config/wikis.yaml' )[$wiki];
 		$this->pageviewsRepo = new PageviewsRepository(
@@ -115,9 +107,10 @@ class WikiRepository {
 	 * Log in
 	 */
 	public function login(): void {
-		$this->user = new ApiUser( $this->creds['botuser'], $this->creds['botpass'], $this->apiUrl );
+		$api = new MediaWikiClient( $this->apiUrl );
+		$api->login( $this->creds['botuser'], $this->creds['botpass'] );
+		$this->api = $api;
 		$this->username = explode( '@', $this->creds['botuser'] )[ 0 ];
-		$this->api->login( $this->user );
 	}
 
 	/**
@@ -338,11 +331,7 @@ class WikiRepository {
 			return null;
 		}
 
-		if ( !$this->api->isLoggedin() ) {
-			$this->login();
-		}
-		$session = new MediawikiSession( $this->api );
-		$token = $session->getToken( 'edit' );
+		$token = $this->api->getEditToken();
 		wfLogToFile( "Attempting to update \"$page\"", $this->wiki );
 		$params = [
 			'title' => $page,
@@ -514,47 +503,12 @@ class WikiRepository {
 		string $method = 'get',
 		bool $async = false
 	): PromiseInterface|array {
-		$factory = FluentRequest::factory()->setAction( $action )
-			->setParam( 'formatversion', 2 )
-			->setParam( 'format', 'json' );
-		foreach ( $params as $param => $value ) {
-			$factory->setParam( $param, $value );
+		try {
+			return $this->api->request( $action, $params, $method, $async );
+		} catch ( Exception $e ) {
+			wfLogToFile( 'Exception caught during API request: ' . $e->getMessage(), $this->wiki );
+			return $this->api->request( $action, $params, $method, $async );
 		}
-		if ( $method == 'get' ) {
-			if ( $async ) {
-				try {
-					$res = $this->api->getRequestAsync( $factory );
-				} catch ( Exception $e ) {
-					// Uh oh, we got an exception, let's log it and retry.
-					wfLogToFile( 'Exception caught during API request: ' . $e->getMessage(), $this->wiki );
-					$res = $this->api->getRequestAsync( $factory );
-				}
-			} else {
-				try {
-					$res = $this->api->getRequest( $factory );
-				} catch ( Exception $e ) {
-					wfLogToFile( 'Exception caught during API request: ' . $e->getMessage(), $this->wiki );
-					$res = $this->api->getRequest( $factory );
-				}
-			}
-		} else {
-			if ( $async ) {
-				try {
-					$res = $this->api->postRequestAsync( $factory );
-				} catch ( Exception $e ) {
-					wfLogToFile( 'Exception caught during API request: ' . $e->getMessage(), $this->wiki );
-					$res = $this->api->postRequestAsync( $factory );
-				}
-			} else {
-				try {
-					$res = $this->api->postRequest( $factory );
-				} catch ( Exception $e ) {
-					wfLogToFile( 'Exception caught during API request: ' . $e->getMessage(), $this->wiki );
-					$res = $this->api->postRequest( $factory );
-				}
-			}
-		}
-		return $res;
 	}
 
 	/**

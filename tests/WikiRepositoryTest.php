@@ -5,6 +5,7 @@
 
 /** Require dependencies and set the timezone to UTC (may vary on local machines). */
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 require __DIR__ . '/../vendor/autoload.php';
@@ -12,18 +13,15 @@ date_default_timezone_set( 'UTC' );
 
 /**
  * Tests for functions in WikiRepository.php.
- * @covers WikiRepository
  */
+#[CoversClass( WikiRepository::class )]
 class WikiRepositoryTest extends TestCase {
 
 	/** @var WikiRepository The WikiRepository instance. */
 	protected WikiRepository $wikiRepository;
 
-	/**
-	 * Constructor for the WikiRepositoryTest.
-	 */
-	public function __construct() {
-		parent::__construct();
+	protected function setUp(): void {
+		parent::setUp();
 		$this->wikiRepository = new WikiRepository();
 	}
 
