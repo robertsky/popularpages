@@ -106,23 +106,23 @@ class PageviewsRequestLimiterTest extends TestCase {
 		$this->assertGreaterThanOrEqual( 260_000_000, $starts[14] - $starts[13] );
 	}
 
-	public function testToolforgePacingWithoutAuthentication(): void {
+	public function testToolforgeDispatchesRequestsWithoutPacing(): void {
 		$repository = new PageviewsRepository( 'en.wikipedia', toolforge: true );
 		$client = ( new ReflectionProperty( PageviewsRepository::class, 'client' ) )->getValue( $repository );
-		$starts = [];
+		$transfer = new Promise();
 		$authorization = [];
-		$handler = static function ( RequestInterface $request ) use ( &$starts, &$authorization ) {
-			$starts[] = hrtime( true );
+		$handler = static function ( RequestInterface $request ) use ( $transfer, &$authorization ): Promise {
 			$authorization[] = $request->getHeaderLine( 'Authorization' );
-			return Create::promiseFor( new Response( 200 ) );
+			return $transfer;
 		};
 		$client->getConfig( 'handler' )->setHandler( $handler );
+		$requests = [];
 		for ( $index = 0; $index < 11; $index++ ) {
-			$repository->get( 'Fixture', '2026110100', '2026113000' )->wait();
+			$requests[] = $repository->get( 'Fixture', '2026110100', '2026113000' );
 		}
 
 		$this->assertSame( array_fill( 0, 11, '' ), $authorization );
-		$this->assertGreaterThan( 1_000_000_000, $starts[10] - $starts[0] );
-		$this->assertLessThan( 2_600_000_000, $starts[10] - $starts[0] );
+		$transfer->resolve( new Response( 200 ) );
+		$this->assertCount( 11, Utils::unwrap( $requests ) );
 	}
 }

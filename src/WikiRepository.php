@@ -247,7 +247,6 @@ class WikiRepository {
 			}
 
 			// Batch by replica rows. A row can queue both an article and a redirect.
-			// PageviewsRepository controls how quickly the requests for each batch start.
 			if ( ++$batchCount > 60 ) {
 				wfLogToFile( "Processing page $index of $numResults", $this->wiki );
 

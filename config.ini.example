@@ -16,5 +16,5 @@ dbport='4711'
 ; Set this in the private config.ini for development or production.
 ; pageviews_access_token=''
 
-; Enable only when the bot itself runs on Toolforge and sends Pageviews requests from there.
+; Disables Pageviews request pacing and the concurrency cap when the bot runs on Toolforge.
 ; pageviews_toolforge=true

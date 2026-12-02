@@ -55,9 +55,11 @@ class PageviewsRepository {
 			: null;
 		$stack = HandlerStack::create( $transport );
 		$stack->push( GuzzleRetryMiddleware::factory() );
-		$pump = $transport ? [ $transport, 'tick' ] : [ Utils::queue(), 'run' ];
-		// The inner limiter sees each HTTP attempt made by the retry middleware.
-		$stack->push( new PageviewsRequestLimiter( $pump, $toolforge ) );
+		if ( !$toolforge ) {
+			$pump = $transport ? [ $transport, 'tick' ] : [ Utils::queue(), 'run' ];
+			// The inner limiter sees each HTTP attempt made by the retry middleware.
+			$stack->push( new PageviewsRequestLimiter( $pump ) );
+		}
 
 		/**
 		 * Listen for retry events and log them.
